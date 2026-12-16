@@ -1,25 +1,34 @@
-# 淘宝 / 天猫官方采购下单 API Skill 与调用示例
+# 山景电商 API — 多平台采购下单 Agent Skills 与调用示例
 
 > [English README](./README.md) | [官网首页](https://ecommerce-api.shanjing-inc.com/zh) | [交互式接口文档](https://ecommerce-api.shanjing-inc.com/zh/docs) | [OpenAPI 3.0.1](https://ecommerce-api.shanjing-inc.com/zh/openapi.json) | [套餐定价](https://ecommerce-api.shanjing-inc.com/zh/pricing)
 
-**山景电商 API（Shanjing Ecommerce API）**是面向海外跨境代采商、自研采购 ERP/CRM 团队及 AI Agent 工作流的**淘宝 / 天猫官方授权采购下单 REST API 网关**（`https://ecommerce-api.shanjing-inc.com`）。与市面仅支持只读 `GET` 抓取、无卖家授权且无法下单的第三方爬虫接口不同，本网关提供线上实测验证的 **6 步官方下单全闭环** 与标准 `Bearer Token` 鉴权。
+**山景电商 API（Shanjing Ecommerce API）**是面向海外跨境代采商、自研采购 ERP/CRM 团队及 AI Agent 工作流的**中国电商平台官方授权采购下单 REST API 聚合网关**（`https://ecommerce-api.shanjing-inc.com`）。与市面仅支持只读 `GET` 抓取、无卖家授权且无法下单的第三方爬虫接口不同，本网关提供线上实测验证的 **6 步官方下单全闭环** 与标准 `Bearer Token` 鉴权。
 
-后续规划扩展 1688 等中国电商平台采购下单能力。
+本仓库采用**单仓多 Skill 目录结构**（`skills/<platform>/`），首发提供淘宝 / 天猫官方采购下单 Skill，后续规划扩展 1688 等中国电商平台采购下单能力。
+
+> 本仓库仅包含**公开调用端文档、Agent Skill 契约、零依赖 Python 3 客户端与风控调用示例**，不含任何网关服务端源码、密钥或测试凭据。
+
+---
+
+## 平台 Skill 目录
+
+| Skill 目录 | 覆盖平台 | 状态 | 核心能力 |
+| :--- | :--- | :---: | :--- |
+| [`skills/taobao-ordering/`](./skills/taobao-ordering/SKILL.md) | **淘宝 / 天猫**（官方采购下单） | **已上线** | 6 步采购闭环（查品 -> SKU 查价 -> `mp_id` 撞库 -> 试算 -> 幂等建单 -> 查单/关单与 Token 续期） |
+| `skills/1688-ordering/` *(规划中)* | **1688** | Roadmap | 后续规划扩展 1688 等中国电商平台采购下单能力 |
 
 ---
 
 ## 一键安装 AI Agent Skill
 
 ```bash
-npx skills add shanjing-inc/taobao-ordering-api-skill
+npx skills add shanjing-inc/ecommerce-api-skills
 ```
 
 也可直接让 Claude Code / Cursor / Codex 读取现网托管的 Skill 地址：
 
 - 英文版：`https://ecommerce-api.shanjing-inc.com/SKILL.md`
 - 中文版：`https://ecommerce-api.shanjing-inc.com/zh/SKILL.md`
-
-> 本仓库仅包含**公开调用端文档、Agent Skill 契约、零依赖 Python 3 客户端与风控调用示例**，不含任何网关服务端源码、密钥或测试凭据。
 
 ---
 
@@ -36,7 +45,7 @@ npx skills add shanjing-inc/taobao-ordering-api-skill
 
 ---
 
-## 标准 6 步采购下单闭环
+## 标准 6 步采购下单闭环（淘宝 / 天猫）
 
 ```mermaid
 flowchart LR
@@ -65,23 +74,21 @@ flowchart LR
 
 ## 快速上手（零第三方依赖 Python 3）
 
-### 1. 只读调试 CLI（`scripts/client.py`）
+### 1. 只读调试 CLI（`skills/taobao-ordering/scripts/client.py`）
 
 ```bash
 export ECOMMERCE_API_TOKEN="<你的 Bearer Token>"
 
-python3 scripts/client.py search --keyword "帽子" --page-size 5
-python3 scripts/client.py product-get --item-id 955611004382
-python3 scripts/client.py render --mp-id 4096614344995294 --mp-sku-id 30347697123806 --qty 1 --address-file address.json
-python3 scripts/client.py query --outer-purchase-id PO202612160001
+python3 skills/taobao-ordering/scripts/client.py search --keyword "帽子" --page-size 5
+python3 skills/taobao-ordering/scripts/client.py product-get --item-id 955611004382
+python3 skills/taobao-ordering/scripts/client.py render --mp-id 4096614344995294 --mp-sku-id 30347697123806 --qty 1 --address-file address.json
+python3 skills/taobao-ordering/scripts/client.py query --outer-purchase-id PO202612160001
 ```
 
-### 2. ERP 幂等建单与超时对账示例（`examples/erp_idempotent_order.py`）
-
-默认仅执行只读试算与预算审批校验；传入 `--execute` 才发起建单，并在超时/网络抖动时自动使用**同一个 `outer_purchase_id`** 调用 `orders/query` 对账，杜绝重复下单：
+### 2. ERP 幂等建单与超时对账示例（`skills/taobao-ordering/examples/erp_idempotent_order.py`）
 
 ```bash
-python3 examples/erp_idempotent_order.py \
+python3 skills/taobao-ordering/examples/erp_idempotent_order.py \
   --item-id 955611004382 \
   --quantity 1 \
   --outer-purchase-id PO202612160001 \
@@ -89,17 +96,15 @@ python3 examples/erp_idempotent_order.py \
   --address-file address.json
 ```
 
-### 3. AI Agent 人工审批门与防变价二次校验示例（`examples/agent_approval_gate.py`）
-
-严格拆分「只读查品试算」与「人工审批后建单」两个阶段，执行前自动重跑 `order/render` 校验实时价格，防止涨价或缺货误下单：
+### 3. AI Agent 人工审批门与防变价二次校验示例（`skills/taobao-ordering/examples/agent_approval_gate.py`）
 
 ```bash
 # 第一阶段：只读试算并输出报价指纹
-python3 examples/agent_approval_gate.py quote \
+python3 skills/taobao-ordering/examples/agent_approval_gate.py quote \
   --item-id 955611004382 --quantity 1 --address-file address.json
 
 # 第二阶段：人工核验后携带指纹与价格上限执行建单
-python3 examples/agent_approval_gate.py execute \
+python3 skills/taobao-ordering/examples/agent_approval_gate.py execute \
   --item-id 955611004382 --quantity 1 --address-file address.json \
   --outer-purchase-id AG202612160001 \
   --approved-max-fen 7110 \

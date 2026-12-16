@@ -1,17 +1,26 @@
-# Taobao & Tmall Official Procurement Ordering API Skill
+# Shanjing Ecommerce API — Multi-Platform Procurement Ordering Skills
 
 > [简体中文说明 (README.zh-CN.md)](./README.zh-CN.md) | [Official Website](https://ecommerce-api.shanjing-inc.com/) | [Interactive API Docs](https://ecommerce-api.shanjing-inc.com/docs) | [OpenAPI 3.0.1](https://ecommerce-api.shanjing-inc.com/openapi.json) | [Pricing](https://ecommerce-api.shanjing-inc.com/pricing)
 
-**Shanjing Ecommerce API** is a standard Bearer-token REST API gateway for **official, OAuth-authorized Taobao & Tmall automated procurement ordering** (`https://ecommerce-api.shanjing-inc.com`). Unlike read-only third-party Taobao scraper APIs (`GET`-only catalog feeds with no seller authorization and no ordering capability), it provides a production-verified **6-step closed-loop purchase-order pipeline** for overseas sourcing agencies, self-built procurement ERPs/CRMs, and AI coding agents (Claude Code, Cursor, Codex).
+**Shanjing Ecommerce API** is a standard Bearer-token REST API gateway for **official, OAuth-authorized China e-commerce automated procurement ordering** (`https://ecommerce-api.shanjing-inc.com`). Unlike read-only third-party scraper APIs (`GET`-only catalog feeds with no seller authorization and no ordering capability), it provides a production-verified **6-step closed-loop purchase-order pipeline** for overseas sourcing agencies, self-built procurement ERPs/CRMs, and AI coding agents (Claude Code, Cursor, Codex).
 
-1688 procurement ordering API is on our roadmap as we expand multi-platform China sourcing support.
+This repository hosts **multi-platform caller-side Agent Skills, references, zero-dependency Python 3 clients, and safe ordering examples** organized by platform under `skills/` (strictly zero server source code, zero secrets, and zero credentials).
+
+---
+
+## Available & Planned Platform Skills
+
+| Skill Path | Platform | Status | Capabilities |
+| :--- | :--- | :---: | :--- |
+| [`skills/taobao-ordering/`](./skills/taobao-ordering/SKILL.md) | **Taobao & Tmall** (official procurement ordering) | **Live** | 6-step closed-loop ordering (`search` -> `item/get` -> `product/get` -> `order/render` -> idempotent `order/create` -> `orders/query` / `asyn/cancel` + `/auth/token/refresh`) |
+| `skills/1688-ordering/` *(planned)* | **1688** | Roadmap | 1688 procurement ordering API is on our roadmap as we expand multi-platform China sourcing support. |
 
 ---
 
 ## Install as an AI Agent Skill (One Command)
 
 ```bash
-npx skills add shanjing-inc/taobao-ordering-api-skill
+npx skills add shanjing-inc/ecommerce-api-skills
 ```
 
 Or point your AI coding agent directly at the live hosted skill file:
@@ -19,8 +28,6 @@ Or point your AI coding agent directly at the live hosted skill file:
 ```text
 https://ecommerce-api.shanjing-inc.com/SKILL.md
 ```
-
-This repository contains **caller-side documentation, Agent Skill rules, a zero-dependency Python 3 client, and safe workflow examples only** (no gateway server source code, no secrets, and no credentials).
 
 ---
 
@@ -37,7 +44,7 @@ Read the full comparison: [Official Taobao Ordering API vs. Scrapers](https://ec
 
 ---
 
-## Standard 6-Step Closed-Loop Ordering Pipeline
+## Standard 6-Step Closed-Loop Ordering Pipeline (Taobao & Tmall)
 
 ```mermaid
 flowchart LR
@@ -47,15 +54,6 @@ flowchart LR
     D --> E["5. Approval + Idempotent Order<br/>POST /rest/taobao/purchase/order/create<br/>(outer_purchase_id)"]
     E --> F["6. Query / Cancel / Refresh<br/>orders/query · asyn/cancel<br/>POST /auth/token/refresh"]
 ```
-
-| Step | Method & Endpoint | Side Effect | Purpose |
-| :---: | :--- | :--- | :--- |
-| 1 | `GET /rest/taobao/traffic/item/search` (or `upload/image` + `imgsearch`) | Read-only | Discover candidate Taobao / Tmall items |
-| 2 | `GET /rest/taobao/traffic/item/get` | Read-only | Inspect SKU specs, live stock, and prices (CNY fen) |
-| 3 | `GET /rest/taobao/product/get` | Read-only | Map raw `item_id` to orderable `mp_id` and `sku_list[].mp_skuId` |
-| 4 | `POST /rest/taobao/purchase/order/render` | Read-only | Dry-run availability (`unavailable_sku_list`) and exact payable total (`total_real_pay_price.amount`) |
-| 5 | `POST /rest/taobao/purchase/order/create` | **WRITE** | Create purchase order with alphanumeric idempotency key `outer_purchase_id` |
-| 6 | `GET /rest/taobao/purchase/orders/query` / `POST .../asyn/cancel` / `POST /auth/token/refresh` | Query / Write | Reconcile order status, cancel asynchronously, rotate OAuth token pair |
 
 ---
 
@@ -75,35 +73,35 @@ Full pricing details: [ecommerce-api.shanjing-inc.com/pricing](https://ecommerce
 
 ## Quickstart (Zero-Dependency Python 3)
 
-### 1. Read-Only CLI (`scripts/client.py`)
+### 1. Read-Only CLI (`skills/taobao-ordering/scripts/client.py`)
 
 ```bash
 export ECOMMERCE_API_TOKEN="<your_bearer_token>"
 
 # Keyword search
-python3 scripts/client.py search --keyword "帽子" --page-size 5
+python3 skills/taobao-ordering/scripts/client.py search --keyword "帽子" --page-size 5
 
 # Match orderable mp_id / mp_skuId
-python3 scripts/client.py product-get --item-id 955611004382
+python3 skills/taobao-ordering/scripts/client.py product-get --item-id 955611004382
 
 # Zero-side-effect order dry-run
-python3 scripts/client.py render \
+python3 skills/taobao-ordering/scripts/client.py render \
   --mp-id 4096614344995294 \
   --mp-sku-id 30347697123806 \
   --qty 1 \
   --address-file address.json
 
 # Reconcile an order by idempotency key
-python3 scripts/client.py query --outer-purchase-id PO202612160001
+python3 skills/taobao-ordering/scripts/client.py query --outer-purchase-id PO202612160001
 ```
 
-### 2. ERP Idempotent Order Workflow (`examples/erp_idempotent_order.py`)
+### 2. ERP Idempotent Order Workflow (`skills/taobao-ordering/examples/erp_idempotent_order.py`)
 
 Runs `product/get` -> `order/render` (with bounded backoff for transient `ISP / ServiceTimeout`) -> budget ceiling check -> `outer_purchase_id` deduplication lookup -> controlled `order/create` (requires `--execute`) -> automatic timeout reconciliation via `orders/query`:
 
 ```bash
 # Dry-run by default (no order created)
-python3 examples/erp_idempotent_order.py \
+python3 skills/taobao-ordering/examples/erp_idempotent_order.py \
   --item-id 955611004382 \
   --quantity 1 \
   --outer-purchase-id PO202612160001 \
@@ -111,17 +109,17 @@ python3 examples/erp_idempotent_order.py \
   --address-file address.json
 ```
 
-### 3. AI Agent Human-Approval Gate & Anti-Price-Drift (`examples/agent_approval_gate.py`)
+### 3. AI Agent Human-Approval Gate & Anti-Price-Drift (`skills/taobao-ordering/examples/agent_approval_gate.py`)
 
 Separates read-only quoting from write execution using a deterministic SHA-256 quote fingerprint and a second live `order/render` check right before `order/create` to block upward price drift:
 
 ```bash
 # Phase 1: Agent fetches a read-only quote and prints an approval fingerprint
-python3 examples/agent_approval_gate.py quote \
+python3 skills/taobao-ordering/examples/agent_approval_gate.py quote \
   --item-id 955611004382 --quantity 1 --address-file address.json
 
 # Phase 2: Execute only after human approves the exact fingerprint and max price (fen)
-python3 examples/agent_approval_gate.py execute \
+python3 skills/taobao-ordering/examples/agent_approval_gate.py execute \
   --item-id 955611004382 --quantity 1 --address-file address.json \
   --outer-purchase-id AG202612160001 \
   --approved-max-fen 7110 \
@@ -131,34 +129,24 @@ python3 examples/agent_approval_gate.py execute \
 
 ---
 
-## Production-Verified Contract Pitfalls Built Into This Skill
-
-Every rule in [`SKILL.md`](./SKILL.md) and [`references/pitfalls-and-errors.md`](./references/pitfalls-and-errors.md) is verified against production and synced with `/openapi.json`:
-
-1. **JSON-string addresses**: `warehouse_address`, `receiver_address`, `receiver`, and `warehouse_address_info` must be serialized with `JSON.stringify` (sending nested objects fails with `InvalidParameter: null#warehouse_address`).
-2. **Exact `order/render` casing**: Use snake_case top-level keys (`need_supplychain_service`, **`render_item_List`** with capital `L`, `warehouse_address`, `receiver_address`) and **`mobile_phone`** inside the address string.
-3. **Omit `need_supply_chain_service` on `order/create`**: That legacy field is unsupported by upstream.
-4. **Standard `User-Agent` header**: Default script UAs (such as stock Python `urllib`) trigger Cloudflare Error 1010 (`403 browser_signature_banned`).
-5. **Single active token pair per `seller_id`**: Centralize `/auth/token/refresh` in one coordinator to avoid race-induced `401 IllegalAccessToken`.
-
----
-
 ## Repository Structure
 
 ```text
 .
-├── SKILL.md                           # Main Agent Skill specification (synced with live /SKILL.md)
-├── references/
-│   ├── endpoints.md                   # All 10 endpoints, verified schemas, and curl templates
-│   └── pitfalls-and-errors.md         # Verified contract rules and error troubleshooting matrix
-├── scripts/
-│   └── client.py                      # Zero-dependency Python 3 client + read-only CLI
-├── examples/
-│   ├── erp_idempotent_order.py        # ERP dry-run -> approval -> outer_purchase_id -> timeout reconcile
-│   └── agent_approval_gate.py         # AI Agent read-only quote -> human approval gate -> price-drift recheck
-├── README.md                          # English overview
-├── README.zh-CN.md                    # Chinese overview
-└── LICENSE                            # MIT
+├── README.md
+├── README.zh-CN.md
+├── LICENSE                                              # MIT
+└── skills/
+    └── taobao-ordering/
+        ├── SKILL.md                                     # Taobao & Tmall Agent Skill (synced with /SKILL.md)
+        ├── references/
+        │   ├── endpoints.md                             # All 10 endpoints, verified schemas, curl templates
+        │   └── pitfalls-and-errors.md                   # Verified contract rules & error troubleshooting matrix
+        ├── scripts/
+        │   └── client.py                                # Zero-dependency Python 3 client + read-only CLI
+        └── examples/
+            ├── erp_idempotent_order.py                  # ERP dry-run -> approval -> outer_purchase_id -> reconcile
+            └── agent_approval_gate.py                   # AI Agent quote -> human approval gate -> price-drift recheck
 ```
 
 ---
