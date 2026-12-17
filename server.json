@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.shanjing-inc/ecommerce-api",
+  "title": "Shanjing Ecommerce API",
+  "description": "Official Taobao & Tmall automated procurement and ordering REST API gateway for ERPs & AI agents.",
+  "websiteUrl": "https://ecommerce-api.shanjing-inc.com",
+  "repository": {
+    "url": "https://github.com/shanjing-inc/ecommerce-api-skills",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://ecommerce-api.shanjing-inc.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer <access_token> obtained from https://ecommerce-api.shanjing-inc.com/console",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
